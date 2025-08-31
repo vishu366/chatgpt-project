@@ -1,0 +1,44 @@
+const { Server } = require("socket.io");
+const cookie = require("cookie");
+const jwt = require("jsonwebtoken");
+const userModel = require("../models/user.models");
+
+async function connectionsocket(httpserver) {
+  const io = new Server(httpserver);
+
+  io.use(async (socket, next) => {
+    const cookies = cookie.parse(socket.handshake.headers?.cookie || "");
+
+    if (!cookies.token) {
+      return next(new Error("Authentication error: No token provided"));
+    }
+
+    try {
+      const decoded = jwt.verify(cookies.token, process.env.JWT_SECRET);
+      const user = await userModel.findById(decoded.id);
+      
+      if (!user) {
+        return next(new Error("User not found"));
+      }
+
+      socket.user = user;
+      next(); // Allow the connection to proceed
+    } catch (error) {
+      return next(new Error("Invalid token"));
+    }
+  });
+
+  io.on("connection", (socket) => {
+   
+    
+    console.log('A user connected:',socket.user);
+    
+    socket.on("disconnect", () => {
+    
+        
+      console.log("User disconnected");
+    });
+  });
+}
+
+module.exports = connectionsocket;
