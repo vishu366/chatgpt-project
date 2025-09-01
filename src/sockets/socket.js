@@ -2,17 +2,17 @@ const { Server } = require("socket.io");
 const cookie = require("cookie");
 const jwt = require("jsonwebtoken");
 const userModel = require("../models/user.models");
+const genratecaption = require("../services/ai.service");
+const messageModel = require('../models/message.model')
 
-async function serverconnect(httpserver) {
+async function connectionsoket(httpserver) {
   const io = new Server(httpserver);
-
-  // socket middleware//
 
   io.use(async (Socket, next) => {
     const cookies = cookie.parse(Socket.handshake.headers?.cookie || "");
 
     if (!cookies.token) {
-      return next(new Error("authencation failed token is invalid"));
+      return next(new Error("Authtication falied invalid token"));
     }
 
     try {
@@ -21,28 +21,51 @@ async function serverconnect(httpserver) {
       const user = await userModel.findById(decoded.id);
 
       if (!user) {
-        return next(new Error("User not found"));
+        return next(new Error("user not found"));
       }
+
       Socket.user = user;
-      next()
+      next();
     } catch (error) {
-      return next(new Error("Invalid token"));
+      return next(new Error("Invalid token", error));
     }
-  });
 
-  io.on("connection", (sokect) => {
-    console.log(" a user connected", sokect.user);
+    io.on("connection", (Socket) => {
+      console.log("a user connected");
 
-    sokect.on('disconnect', ()=>{
-      console.log('a user disconnected');
-
-      sokect.on('ai-message', async(data)=>{
+      Socket.on("disconnect", () => {
+        console.log("a user disconnected");
+      });
+      Socket.on('api-message', async(data)=>{
         console.log(data);
+
+        await messageModel.create({
+          chat:data.chat,
+          user:Socket.user._id,
+          content:data.content,
+          role:"user"
+
+        })
+
+
+
+        const response = await genratecaption(data.content)
+        await messageModel.create({
+          chat:data.chat,
+          user:Socket.user._id,
+          content:response,
+          role:"model"
+
+        })
+
+        Socket.emit('ai-message-response', {
+          content:response,
+          chat:data.chat
+        })
         
       })
-      
-    })
+    });
   });
 }
 
-module.exports = serverconnect;
+module.exports = connectionsoket;
