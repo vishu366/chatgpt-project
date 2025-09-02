@@ -47,6 +47,18 @@ async function connectionsoket(httpserver) {
 
         })
 
+        const chathistory = await messageModel.find({
+          chat:data.chat
+        })
+
+        console.log('chat history', chathistory.map((item)=>{
+          return {
+            role:item.role,
+            parts:[{text: item.content}]
+          }
+        }));
+        
+
 
 
         const response = await genratecaption(data.content)
