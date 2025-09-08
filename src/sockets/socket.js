@@ -2,8 +2,9 @@ const { Server } = require("socket.io");
 const cookie = require("cookie");
 const jwt = require("jsonwebtoken");
 const userModel = require("../models/user.models");
-const genratecaption = require("../services/ai.service");
-const messageModel = require('../models/message.model')
+const {genratecaption, genratevector} = require("../services/ai.service");
+const messageModel = require('../models/message.model');
+const { createMemory } = require("../services/pinecone.service");
 
 async function connectionsoket(httpserver) {
   const io = new Server(httpserver);
@@ -39,17 +40,30 @@ async function connectionsoket(httpserver) {
       Socket.on('api-message', async(data)=>{
         console.log(data);
 
-        await messageModel.create({
-          chat:data.chat,
-          user:Socket.user._id,
-          content:data.content,
-          role:"user"
+        // await messageModel.create({
+        //   chat:data.chat,
+        //   user:Socket.user._id,
+        //   content:data.content,
+        //   role:"user"
 
-        })
+        // })
 
         const chathistory = await messageModel.find({
           chat:data.chat
         })
+
+        const vectors = await genratevector(data.content)
+
+        await createMemory({
+          vectors,
+          messageId: "2255887",
+          metadata:{
+            chat:data.chat,
+            user: Socket.user._id
+          }
+        })
+
+        
 
         console.log('chat history', chathistory.map((item)=>{
           return {
@@ -62,13 +76,13 @@ async function connectionsoket(httpserver) {
 
 
         const response = await genratecaption(data.content)
-        await messageModel.create({
-          chat:data.chat,
-          user:Socket.user._id,
-          content:response,
-          role:"model"
+        // await messageModel.create({
+        //   chat:data.chat,
+        //   user:Socket.user._id,
+        //   content:response,
+        //   role:"model"
 
-        })
+        // })
 
         Socket.emit('ai-message-response', {
           content:response,
